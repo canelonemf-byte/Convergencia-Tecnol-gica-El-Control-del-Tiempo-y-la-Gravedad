@@ -1,0 +1,45 @@
+# Receta QLoRA 4-bit verificada para GPU T4 (Google Colab / PC con 16 GB VRAM)
+# Proyecto: Convergencia Tecnologica - AGsGPT (Opcion D)
+# Nota tecnica: NVIDIA T4 (Turing) no soporta bf16 nativo; usar fp16: true y bf16: false.
+
+model:
+  base_model: "Qwen/Qwen2.5-7B-Instruct"
+  torch_dtype: "float16"
+  load_in_4bit: true
+  bnb_4bit_quant_type: "nf4"
+  bnb_4bit_compute_dtype: "float16"
+  bnb_4bit_use_double_quant: true
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  bias: "none"
+  task_type: "CAUSAL_LM"
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+
+training:
+  output_dir: "./outputs/agsgpt_qlora_t4"
+  num_train_epochs: 3
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 4
+  learning_rate: 2.0e-4
+  lr_scheduler_type: "cosine"
+  warmup_ratio: 0.05
+  logging_steps: 5
+  save_strategy: "epoch"
+  bf16: false
+  fp16: true
+  optim: "paged_adamw_8bit"
+  max_seq_length: 1024
+  seed: 42
+
+dataset:
+  format: "jsonl"
+  path: "./data/dataset_lora_40_escenarios.jsonl"
+  expected_scenarios: 40
+  strict_no_null: true

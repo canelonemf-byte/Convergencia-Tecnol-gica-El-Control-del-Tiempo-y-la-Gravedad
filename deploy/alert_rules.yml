@@ -1,0 +1,20 @@
+groups:
+  - name: agsgpt_resilience_alerts
+    rules:
+      - alert: AGsGPTCircuitBreakerOpen
+        expr: agsgpt_circuit_breaker_open == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Circuit breaker abierto en proveedor {{ $labels.provider }}"
+          description: "El proveedor {{ $labels.provider }} alcanzo el umbral de fallos transitorios."
+
+      - alert: AGsGPTServicioCaido
+        expr: up{job="agsgpt-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Servicio FastAPI AGsGPT inaccesible"
+          description: "Prometheus no logra consultar /metrics en agsgpt-api:8000."
