@@ -8,6 +8,7 @@ Caracteristicas:
 - Circuit breaker compartido en SQLite (transacciones BEGIN IMMEDIATE).
 - Errores permanentes (ValueError, KeyError, HTTP 422) no abren el cortacircuitos.
 - Metricas Prometheus en /metrics y health-check en /health.
+- Puente en tiempo real hacia el Gemelo Digital Abierto (MuJoCo/LQR + Godot Engine).
 """
 
 from __future__ import annotations
@@ -21,6 +22,8 @@ from typing import Any, Callable
 
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator
+
+from app.gemelo_digital_abierto import EQUIVALENCIA_UE_A_ABIERTO, GemeloDigitalAbierto
 
 
 AGENTES_ESPECIALIZADOS = [
@@ -123,6 +126,14 @@ class InferRequest(BaseModel):
         return v
 
 
+class DigitalTwinStepRequest(BaseModel):
+    s21: float = Field(default=0.88, ge=-10.0, le=10.0)
+    e_loc: float = Field(default=12.5, ge=-1e6, le=1e6)
+    estable_circ: bool = Field(default=True)
+    target_pos: float = Field(default=0.0, ge=-10.0, le=10.0)
+    nu_meta: float | None = Field(default=None, ge=0.0, le=1e4)
+
+
 class PermanentProviderError(ValueError):
     """Error permanente (validacion/clave) que NO debe abrir el circuit breaker."""
 
@@ -153,25 +164,29 @@ def create_app(
     resolved_db = db_path or os.getenv("AGS_CB_DB", ":memory:")
     cb = SQLiteCircuitBreaker(db_path=resolved_db, failure_threshold=failure_threshold)
     call_provider = provider_fn or _default_provider_call
+    twin = GemeloDigitalAbierto(dt_sim=1.0 / 60.0)
     metrics: dict[str, Any] = {
         "requests_total": 0,
         "fallback_hits": {p: 0 for p in PROVEEDORES_FALLBACK},
         "permanent_errors_total": 0,
         "transient_errors_total": 0,
+        "digital_twin_steps_total": 0,
     }
 
-    app = FastAPI(title="AGsGPT Multi-Agente Opcion D", version="3.6.1")
+    app = FastAPI(title="AGsGPT Multi-Agente Opcion D", version="3.6.2")
     app.state.cb = cb
     app.state.metrics = metrics
+    app.state.twin = twin
 
     @app.get("/health")
     def health() -> dict[str, Any]:
         return {
             "status": "ok",
-            "version": "3.6.1",
+            "version": "3.6.2",
             "agents_count": len(AGENTES_ESPECIALIZADOS),
             "agents": AGENTES_ESPECIALIZADOS,
             "circuit_breaker": cb.snapshot(),
+            "digital_twin_step": twin.step_count,
         }
 
     @app.get("/metrics")
@@ -186,6 +201,9 @@ def create_app(
             "# HELP agsgpt_transient_errors_total Fallos transitorios de proveedores.",
             "# TYPE agsgpt_transient_errors_total counter",
             f"agsgpt_transient_errors_total {metrics['transient_errors_total']}",
+            "# HELP agsgpt_digital_twin_steps_total Pasos ejecutados en el gemelo digital LQR.",
+            "# TYPE agsgpt_digital_twin_steps_total counter",
+            f"agsgpt_digital_twin_steps_total {metrics['digital_twin_steps_total']}",
             "# HELP agsgpt_circuit_breaker_open Estado del circuit breaker (1=OPEN, 0=CLOSED/HALF_OPEN).",
             "# TYPE agsgpt_circuit_breaker_open gauge",
         ]
@@ -228,6 +246,30 @@ def create_app(
                 state, failures = cb.record_transient_failure(provider)
                 errors.append(f"{provider}:{type(exc).__name__}({state}:{failures})")
         raise HTTPException(status_code=503, detail={"status": "unavailable", "errors": errors})
+
+    @app.get("/v1/digital-twin/state")
+    def digital_twin_state() -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "step": twin.step_count,
+            "last_payload": twin.last_payload,
+            "equivalencia_ue_a_abierto": EQUIVALENCIA_UE_A_ABIERTO,
+        }
+
+    @app.post("/v1/digital-twin/step")
+    def digital_twin_step(req: DigitalTwinStepRequest) -> dict[str, Any]:
+        try:
+            payload = twin.actualizar_gemelo_digital_MuJoCo_LQR(
+                S21=req.s21,
+                E_loc=req.e_loc,
+                estable_circ=req.estable_circ,
+                target_pos=req.target_pos,
+                nu_meta=req.nu_meta,
+            )
+            metrics["digital_twin_steps_total"] += 1
+            return payload
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return app
 

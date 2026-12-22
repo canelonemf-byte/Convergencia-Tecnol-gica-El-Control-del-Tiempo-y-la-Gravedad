@@ -1,0 +1,14 @@
+<mujoco model="gemelo_digital_lqr_meta">
+  <option timestep="0.016667" gravity="0 0 -9.81" integrator="RK4"/>
+  <worldbody>
+    <light diffuse=".8 .8 .8" pos="0 0 3" dir="0 0 -1"/>
+    <geom name="suelo" type="plane" size="2 2 0.1" rgba="0.2 0.22 0.25 1"/>
+    <body name="plataforma_resonante" pos="0 0 0.5">
+      <joint name="eje_z" type="slide" axis="0 0 1" damping="0.2"/>
+      <geom name="cavidad_batio3" type="box" size="0.12 0.12 0.04" rgba="0.15 0.65 0.85 1" mass="1.0"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="actuador_lqr" joint="eje_z" gear="1" ctrllimited="true" ctrlrange="-25 25"/>
+  </actuator>
+</mujoco>
