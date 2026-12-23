@@ -13,7 +13,7 @@
 
 ## Despliegue rápido en Windows PowerShell (PC Local)
 ```powershell
-cd C:\Users\lp-la\Convergencia-Tecnol-gica-El-Control-del-Tiempo-y-la-Gravedad
+cd C:\Users\<USUARIO>\Convergencia-Tecnol-gica-El-Control-del-Tiempo-y-la-Gravedad
 Expand-Archive "$HOME\Downloads\entrega_fase2_fase4_convergencia.zip" -DestinationPath . -Force
 python .\tests\test_entrega_fase2_fase4.py
 python .\tests\test_suite_convergencia.py

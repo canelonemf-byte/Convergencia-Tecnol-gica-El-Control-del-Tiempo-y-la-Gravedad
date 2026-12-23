@@ -11,7 +11,7 @@ Este paquete completa los últimos archivos necesarios para ejecutar el entrenam
 
 ## 1. Instalar y verificar en Windows PowerShell
 ```powershell
-cd C:\Users\lp-la\Convergencia-Tecnol-gica-El-Control-del-Tiempo-y-la-Gravedad
+cd C:\Users\<USUARIO>\Convergencia-Tecnol-gica-El-Control-del-Tiempo-y-la-Gravedad
 Expand-Archive "$HOME\Downloads\entrega_final_colab_y_dataset.zip" -DestinationPath . -Force
 python .\tests\test_colab_y_dataset.py
 python .\scripts\train_qlora_t4.py --config .\configs\config_lora_agsgpt_t4.yaml --dry-run
