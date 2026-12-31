@@ -198,11 +198,29 @@ def check_parameters_csv(csv_path: Path) -> list[str]:
     issues: list[str] = []
     if not csv_path.exists():
         return [f"[UNIDADES_SI] Falta {csv_path.name}"]
-    with csv_path.open("r", encoding="utf-8", newline="") as fh:
+    with csv_path.open("r", encoding="utf-8-sig", newline="") as fh:
         rows = list(csv.reader(fh))
     if len(rows) < 2:
         return [f"[UNIDADES_SI] {csv_path.name} sin filas de parametros"]
     header = [c.strip() for c in rows[0]]
+    # Admitir también la tabla multidisciplinar, conservando intacto el archivo.
+    alt_header = ["Dominio", "Ecuacion_Ref", "Simbolo", "Descripcion",
+                  "Valor_o_Rango", "Unidad_SI", "Nivel_Evidencia", "Fuente_Origen"]
+    if header == alt_header:
+        normalized = [list(CSV_HEADER)]
+        for idx, cols in enumerate(rows[1:], start=2):
+            if not any(c.strip() for c in cols):
+                normalized.append([])
+                continue
+            if len(cols) != len(alt_header):
+                issues.append(f"[UNIDADES_SI] Fila incompleta o con columnas adicionales en {csv_path.name}:{idx}")
+                normalized.append([])
+                continue
+            domain, equation, symbol, desc, value, unit, evidence, source = [c.strip() for c in cols]
+            name = f"{domain} / {symbol}" if domain and symbol else ""
+            normalized.append([name, symbol, unit, evidence, value, desc])
+        rows = normalized
+        header = list(CSV_HEADER)
     if [h.replace("unidad_si_o_adim", "unidad_si") for h in header[:6]] != [h.replace("unidad_si_o_adim", "unidad_si") for h in CSV_HEADER]:
         issues.append(f"[UNIDADES_SI] Cabecera inesperada en {csv_path.name}: {header[:6]}")
     seen_vars: set[str] = set()

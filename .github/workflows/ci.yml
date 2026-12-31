@@ -25,8 +25,8 @@ jobs:
       - name: Tests (si existen)
         run: |
           if [ -d tests ] || [ -d test ]; then
-            pip install pytest -q || true
-            python -m pytest -q || true
+            python -m pip install -q -r requirements.txt pytest pyyaml fastapi httpx scipy sympy
+            python -m pytest -q
           else
             echo "Sin directorio tests"
           fi
